@@ -32,11 +32,11 @@ Precisa de Go 1.26+ e `makensis` (pacote `nsis`).
 Parâmetros do exe: `-porta N`, `-sem-janela`, `-rede` (aceita conexões da rede local, para um 2º caixa no futuro).
 
 ## Atualização automática
-O sistema consulta `https://github.com/marcos9alexandre-max/loja-varejo-releases/releases/latest/download/latest.json`
+O sistema consulta `https://raw.githubusercontent.com/marcos9alexandre-max/loja-varejo-releases/main/latest.json`
 ao abrir e a cada 6 horas (sem internet, nada acontece). Com versão nova, aparece um aviso no menu; o gerente
 clica em "Atualizar agora": backup → download → conferência do SHA-256 → instalador em modo silencioso (`/S`),
 que fecha o sistema, atualiza e reabre. Os dados (ProgramData) não são tocados.
 
-Para publicar uma versão (precisa do `gh` com acesso ao repositório público de releases):
+Para publicar uma versão (copia o instalador para `versoes/` do repositório público e atualiza o `latest.json`):
 
     VERSION=1.3.0 NOTES="O que mudou" ./publish.sh

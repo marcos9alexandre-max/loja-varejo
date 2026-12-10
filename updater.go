@@ -2,13 +2,13 @@ package main
 
 // Atualização automática.
 //
-// Os instaladores ficam no repositório PÚBLICO de releases do GitHub. Cada release
-// tem o instalador e um arquivo latest.json:
+// Os instaladores ficam no repositório PÚBLICO loja-varejo-releases do GitHub, na pasta
+// versoes/, e o arquivo latest.json na raiz aponta para a versão mais recente:
 //
 //	{"version":"1.2.0","setup_url":"https://.../LojaVarejo-Setup-1.2.0.exe",
 //	 "sha256":"...","notes":"...","published":"2026-12-10"}
 //
-// O sistema consulta .../releases/latest/download/latest.json ao abrir e a cada 6 horas.
+// O sistema consulta latest.json (raw.githubusercontent.com) ao abrir e a cada 6 horas.
 // Sem internet nada acontece. Quando há versão nova, aparece um aviso; o gerente clica
 // em "Atualizar": o sistema faz backup, baixa o instalador, confere o SHA-256 e roda o
 // instalador em modo silencioso, que fecha o sistema, atualiza e abre de novo.
@@ -32,7 +32,7 @@ import (
 	"time"
 )
 
-const defaultUpdateURL = "https://github.com/marcos9alexandre-max/loja-varejo-releases/releases/latest/download/latest.json"
+const defaultUpdateURL = "https://raw.githubusercontent.com/marcos9alexandre-max/loja-varejo-releases/main/latest.json"
 
 type ReleaseInfo struct {
 	Version   string `json:"version"`
