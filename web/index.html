@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loja Varejo</title>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%231f6feb'/><text x='16' y='23' font-size='18' text-anchor='middle' fill='white' font-family='Arial' font-weight='bold'>LV</text></svg>">
+</head>
+<body>
+<div id="login-screen" class="hidden">
+  <form id="login-form" class="login-box">
+    <div class="brand-big">Loja Varejo</div>
+    <div class="muted" id="login-store"></div>
+    <label>Usuário<input name="login" autocomplete="username" required autofocus></label>
+    <label>Senha<input name="password" type="password" autocomplete="current-password" required></label>
+    <button class="btn primary big" type="submit">Entrar</button>
+    <div class="error" id="login-error"></div>
+  </form>
+</div>
+<div id="app" class="hidden">
+  <nav id="sidebar">
+    <div class="brand" id="brand">Loja Varejo</div>
+    <div id="menu"></div>
+    <div class="user-box">
+      <div id="user-name"></div>
+      <a href="#" id="btn-password">Trocar senha</a> · <a href="#" id="btn-logout">Sair</a>
+    </div>
+  </nav>
+  <main id="page"></main>
+</div>
+<div id="modal-root"></div>
+<div id="toast"></div>
+<iframe id="print-frame" title="impressão"></iframe>
+<script src="core.js"></script>
+<script src="barcode.js"></script>
+<script src="pdv.js"></script>
+<script src="produtos.js"></script>
+<script src="estoque.js"></script>
+<script src="caixa.js"></script>
+<script src="admin.js"></script>
+<script>start();</script>
+</body>
+</html>

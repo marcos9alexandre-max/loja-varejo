@@ -1,0 +1,43 @@
+LOJA VAREJO - Sistema de PDV, estoque e caixa
+==============================================
+
+COMO ABRIR
+- Clique duas vezes no atalho "Loja Varejo" na área de trabalho.
+- O sistema abre numa janela própria (usa o Microsoft Edge que já vem no Windows).
+- Não precisa de internet.
+
+PRIMEIRO ACESSO
+- Usuário: admin   Senha: admin
+- O sistema pede para trocar a senha no primeiro acesso.
+- Depois vá em Configurações e preencha os dados da loja.
+- Cadastre os usuários dos caixas em Usuários (perfil "Caixa").
+
+ONDE FICAM OS DADOS
+- C:\ProgramData\LojaVarejo\loja.db       (banco de dados)
+- C:\ProgramData\LojaVarejo\backups\      (cópia automática diária, últimos 30 dias)
+- Menu Iniciar > Loja Varejo > "Pasta de dados e backups" abre essa pasta.
+
+BACKUP
+- Em Configurações > "Baixar cópia agora" gera um arquivo .db.
+- Guarde uma cópia por semana num pen drive ou na nuvem.
+
+RESTAURAR UM BACKUP
+1. Configurações > "Encerrar o sistema".
+2. Na pasta C:\ProgramData\LojaVarejo apague loja.db, loja.db-wal e loja.db-shm.
+3. Copie o arquivo de backup para essa pasta e renomeie para loja.db.
+4. Abra o sistema de novo.
+
+ATUALIZAR
+- Basta rodar o instalador novo. Os dados são mantidos.
+
+IMPRESSORA DE CUPOM
+- Instale o driver da impressora térmica (80mm ou 58mm) no Windows e deixe-a
+  como impressora padrão. Ajuste a largura em Configurações.
+- Na primeira impressão, marque a impressora e desative cabeçalho/rodapé
+  do navegador ("Mais configurações" > desmarcar "Cabeçalhos e rodapés").
+
+ATALHOS DO PDV
+F1 PDV  | F2 buscar produto | F3 quantidade | F4 finalizar | F6 desconto
+F7 CPF  | F8 cancelar venda  | F9 reimprimir | F10 sangria/suprimento
+Del remove item | 3*codigo vende 3 unidades
+No pagamento: F5 dinheiro, F6 débito, F7 crédito, F8 PIX
