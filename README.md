@@ -27,5 +27,6 @@ Precisa de Go 1.26+ e `makensis` (pacote `nsis`).
 
     ./build.sh                    # gera build/dist/LojaVarejo.exe e LojaVarejo-Setup-1.0.0.exe
     VERSION=1.1.0 ./build.sh
+    VERSION=1.1.0 ./release.sh   # zip completo de entrega (instalador, portátil, fonte, LEIA-ME)
 
 Parâmetros do exe: `-porta N`, `-sem-janela`, `-rede` (aceita conexões da rede local, para um 2º caixa no futuro).
