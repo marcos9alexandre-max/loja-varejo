@@ -118,6 +118,7 @@ var defaultConfig = map[string]string{
 	"fiscal_cert_senha":      "",
 	"prefixo_codigo_interno": "200",
 	"backup_pasta":           "",
+	"atualizacao_auto":       "1",
 }
 
 func openDB(path string) (*sql.DB, error) {

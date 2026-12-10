@@ -80,6 +80,7 @@ func main() {
 	}
 	app := &App{db: db, dataDir: dir}
 	go app.backupLoop()
+	go app.updateLoop()
 
 	sub, _ := fs.Sub(webFS, "web")
 	mux := http.NewServeMux()

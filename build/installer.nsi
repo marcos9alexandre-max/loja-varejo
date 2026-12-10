@@ -61,13 +61,24 @@ SectionEnd
 
 Section "Abrir o sistema junto com o Windows" SecStartup
   SetShellVarContext all
+  ; na atualização automática (silenciosa) mantém a escolha feita na 1ª instalação
+  IfSilent 0 +2
+  Goto startup_end
   CreateShortCut "$SMSTARTUP\${APPNAME}.lnk" "$INSTDIR\${EXENAME}" "" "$INSTDIR\icon.ico"
+  startup_end:
 SectionEnd
 
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
   !insertmacro MUI_DESCRIPTION_TEXT ${SecMain} "Instala o sistema e cria o atalho na área de trabalho."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecStartup} "Abre o sistema automaticamente quando o computador liga."
 !insertmacro MUI_FUNCTION_DESCRIPTION_END
+
+; Atualização automática: o sistema roda o instalador com /S. No fim, reabre o
+; sistema como o usuário comum (via explorer), não como administrador.
+Function .onInstSuccess
+  IfSilent 0 +2
+  Exec '"$WINDIR\explorer.exe" "$INSTDIR\${EXENAME}"'
+FunctionEnd
 
 Section "Uninstall"
   SetShellVarContext all

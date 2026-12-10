@@ -236,6 +236,7 @@ async function enterApp(user) {
   if (!location.hash || location.hash === '#/') location.hash = '#/pdv';
   await route();
   if (user.must_change) changePassword(true);
+  checkUpdate(); clearInterval(S.updTimer); S.updTimer = setInterval(checkUpdate, 30 * 60 * 1000);
 }
 
 function changePassword(forced) {
@@ -255,6 +256,42 @@ function changePassword(forced) {
       $('#cp-ok', el).onclick = ok;
     }
   });
+}
+
+// ===== Atualização =====
+async function checkUpdate() {
+  const box = $('#upd-box');
+  try {
+    const u = await GET('/api/update');
+    if (!u.available) { box.classList.add('hidden'); return u; }
+    box.classList.remove('hidden');
+    box.innerHTML = `<b>Nova versão ${esc(u.latest)} disponível</b>${u.status ? `<div>${esc(u.message)}</div>` : ''}
+      ${isManager() && u.status !== 'baixando' && u.status !== 'instalando' ? '<button class="btn primary small" id="upd-go">Atualizar agora</button>' : (!isManager() ? '<div>Peça ao gerente para atualizar.</div>' : '')}`;
+    const b = $('#upd-go'); if (b) b.onclick = () => installUpdate(u);
+    return u;
+  } catch (e) { box.classList.add('hidden'); }
+}
+
+async function installUpdate(u) {
+  if (!await confirmBox(`Atualizar para a versão <b>${esc(u.latest)}</b>?${u.notes ? `<div class="muted" style="margin-top:8px;white-space:pre-line">${esc(u.notes)}</div>` : ''}
+    <div style="margin-top:8px">O sistema faz um backup, baixa a nova versão e reinicia sozinho em cerca de 1 minuto. O Windows vai pedir permissão: clique em <b>Sim</b>.<br>Termine a venda em andamento antes.</div>`, 'Atualizar agora')) return;
+  try { await POST('/api/update/install'); } catch (e) { return fail(e); }
+  const m = modal({ title: 'Atualizando o sistema', closable: false, body: '<div id="upd-msg">Fazendo backup e baixando...</div><div class="muted">Não desligue o computador.</div>' });
+  const poll = setInterval(async () => {
+    try {
+      const s = await GET('/api/update');
+      $('#upd-msg').textContent = s.message || '';
+      if (s.status === 'erro') { clearInterval(poll); m.close(); toast('Atualização não concluída: ' + s.message, true); checkUpdate(); }
+    } catch (e) {
+      // o sistema fechou para atualizar: espera voltar e recarrega
+      $('#upd-msg').textContent = 'Instalando... a tela volta sozinha.';
+      try { await fetch('/api/info'); } catch (er) { return; }
+    }
+  }, 2000);
+  // quando o servidor novo responder com outra versão, recarrega
+  const waitNew = setInterval(async () => {
+    try { const r = await fetch('/api/info'); if (r.ok) { const i = await r.json(); if (i.version === u.latest) { clearInterval(waitNew); clearInterval(poll); location.reload(); } } } catch (e) { }
+  }, 3000);
 }
 
 async function start() {

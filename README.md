@@ -26,7 +26,17 @@ Valores em centavos (inteiros). Dados no Windows: `C:\ProgramData\LojaVarejo` (o
 Precisa de Go 1.26+ e `makensis` (pacote `nsis`).
 
     ./build.sh                    # gera build/dist/LojaVarejo.exe e LojaVarejo-Setup-1.0.0.exe
-    VERSION=1.1.0 ./build.sh
-    VERSION=1.1.0 ./release.sh   # zip completo de entrega (instalador, portátil, fonte, LEIA-ME)
+    VERSION=1.2.0 ./build.sh
+    VERSION=1.2.0 ./release.sh   # zip completo de entrega (instalador, portátil, fonte, LEIA-ME)
 
 Parâmetros do exe: `-porta N`, `-sem-janela`, `-rede` (aceita conexões da rede local, para um 2º caixa no futuro).
+
+## Atualização automática
+O sistema consulta `https://github.com/marcos9alexandre-max/loja-varejo-releases/releases/latest/download/latest.json`
+ao abrir e a cada 6 horas (sem internet, nada acontece). Com versão nova, aparece um aviso no menu; o gerente
+clica em "Atualizar agora": backup → download → conferência do SHA-256 → instalador em modo silencioso (`/S`),
+que fecha o sistema, atualiza e reabre. Os dados (ProgramData) não são tocados.
+
+Para publicar uma versão (precisa do `gh` com acesso ao repositório público de releases):
+
+    VERSION=1.3.0 NOTES="O que mudou" ./publish.sh

@@ -91,6 +91,8 @@ async function renderConfig() {
           <input id="bk-extra" value="${esc(c.backup_pasta)}" placeholder="Ex.: E:\\ ou C:\\Users\\Loja\\OneDrive"></label><button class="btn" id="bk-extra-ok">Salvar pasta</button></div></div>
       <div class="tbl-wrap" style="max-height:200px"><table>${bk.files.slice(0, 10).map(f => `<tr><td>${esc(f.name)}</td><td>${dt(f.modified)}</td><td class="num">${(f.size / 1024 / 1024).toFixed(1)} MB</td></tr>`).join('')}</table></div></fieldset>
     <fieldset><legend>Sistema</legend><div>Versão ${esc(info.version)} · Dados em <code>${esc(info.data_dir)}</code></div>
+      <div class="toolbar" style="margin-top:10px"><label>Procurar atualizações pela internet<select id="up-auto" style="width:auto"><option value="1" ${c.atualizacao_auto !== '0' ? 'selected' : ''}>Sim (recomendado)</option><option value="0" ${c.atualizacao_auto === '0' ? 'selected' : ''}>Não</option></select></label>
+        <button class="btn" id="up-check">Verificar atualização agora</button><span id="up-res" class="muted"></span></div>
       <div class="toolbar" style="margin-top:10px"><button class="btn danger" id="cf-off">Encerrar o sistema</button></div></fieldset>`;
   $('#cf').onsubmit = async e => {
     e.preventDefault();
@@ -109,6 +111,14 @@ async function renderConfig() {
   };
   $('#bk-extra-ok').onclick = async () => { try { await PUT('/api/config', { backup_pasta: $('#bk-extra').value }); toast('Pasta salva'); } catch (e) { fail(e); } };
   loadDrives();
+  $('#up-auto').onchange = async e => { try { await PUT('/api/config', { atualizacao_auto: e.target.value }); toast('Salvo'); } catch (er) { fail(er); } };
+  $('#up-check').onclick = async () => {
+    try {
+      const u = await GET('/api/update?check=1');
+      $('#up-res').textContent = u.available ? `Versão ${u.latest} disponível (veja o aviso no menu).` : `Você já está na versão mais recente (${u.current}).`;
+      checkUpdate();
+    } catch (e) { $('#up-res').textContent = e.message; }
+  };
   $('#cf-off').onclick = async () => {
     if (!await confirmBox('Encerrar o sistema? Para abrir de novo, use o atalho "Loja Varejo" na área de trabalho.', 'Encerrar', true)) return;
     await POST('/api/shutdown').catch(() => { });

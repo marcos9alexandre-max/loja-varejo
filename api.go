@@ -227,6 +227,8 @@ func (a *App) routes(m *http.ServeMux) {
 
 	m.HandleFunc("GET /api/backup", a.wrap("admin", a.downloadBackup))
 	m.HandleFunc("GET /api/backups", a.wrap("admin", a.listBackups))
+	m.HandleFunc("GET /api/update", a.wrap("caixa", a.updateStatus))
+	m.HandleFunc("POST /api/update/install", a.wrap("gerente", a.updateInstall))
 	m.HandleFunc("GET /api/drives", a.wrap("admin", a.listDrives))
 	m.HandleFunc("POST /api/backup/to", a.wrap("admin", a.backupTo))
 	m.HandleFunc("POST /api/shutdown", a.wrap("admin", func(w http.ResponseWriter, r *http.Request) (any, error) {
