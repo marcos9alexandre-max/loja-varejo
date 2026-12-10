@@ -34,13 +34,13 @@ async function renderPDV() {
       <div class="total-box"><div class="l">TOTAL A PAGAR</div><div class="v" id="pdv-total">R$ 0,00</div>
         <div class="sub"><span>Itens: <b id="pdv-count">0</b></span><span>Subtotal: <b id="pdv-sub"></b></span></div>
         <div class="sub"><span>Desconto</span><b id="pdv-disc"></b></div>
-        <div class="sub"><span>CPF na nota</span><b id="pdv-cpf"></b></div></div>
+        <div class="sub"><span>Cliente / CPF</span><b id="pdv-cpf"></b></div></div>
       <button class="btn success big" id="k-fin"><b style="color:#fff">F4</b> Finalizar venda</button>
       <div class="keys">
         <button class="btn" id="k-search"><b>F2</b>Buscar produto</button>
         <button class="btn" id="k-qty"><b>F3</b>Quantidade</button>
         <button class="btn" id="k-disc"><b>F6</b>Desconto</button>
-        <button class="btn" id="k-cpf"><b>F7</b>CPF cliente</button>
+        <button class="btn" id="k-cpf"><b>F7</b>Cliente / CPF</button>
         <button class="btn" id="k-del"><b>Del</b>Remover item</button>
         <button class="btn" id="k-cancel"><b>F8</b>Cancelar venda</button>
         <button class="btn" id="k-reprint"><b>F9</b>Reimprimir</button>
@@ -101,7 +101,7 @@ function pdvDraw() {
   $('#pdv-total').textContent = money(PDV.total());
   $('#pdv-sub').textContent = money(PDV.subtotal());
   $('#pdv-disc').textContent = PDV.sale.discount ? '- ' + money(PDV.sale.discount) : '-';
-  $('#pdv-cpf').textContent = PDV.sale.cpf || '-';
+  $('#pdv-cpf').textContent = (PDV.sale.customer ? PDV.sale.customer.name + ' ' : '') + (PDV.sale.cpf || (PDV.sale.customer ? '' : '-'));
   $('#pdv-count').textContent = items.length;
   $('#pdv-qty').innerHTML = PDV.nextQty !== 1 ? `Quantidade do próximo item: <b>${qtyFmt(PDV.nextQty)}</b>` : '';
 }
@@ -173,9 +173,20 @@ async function pdvDiscount() {
 }
 
 async function pdvCPF() {
-  const v = await promptBox('CPF/CNPJ na nota', 'Documento do cliente (só números)', { value: PDV.sale.cpf });
-  if (v !== null) { PDV.sale.cpf = v.replace(/\D/g, ''); PDV.save(); pdvDraw(); }
-  refocus();
+  const choice = await new Promise(res => {
+    let v = null;
+    modal({ title: 'Cliente da venda', body: '<div>Escolha um cliente cadastrado (obrigatório no crediário) ou informe só o CPF para a nota.</div>',
+      footer: `${PDV.sale.customer || PDV.sale.cpf ? '<button class="btn danger" id="cc-clear">Tirar cliente</button>' : ''}<button class="btn" id="cc-cpf">Só CPF</button><button class="btn primary" id="cc-cli">Escolher cliente</button>`,
+      onOpen: (el, m) => {
+        $('#cc-cli', el).onclick = () => { v = 'cli'; m.close(); }; $('#cc-cpf', el).onclick = () => { v = 'cpf'; m.close(); };
+        const cl = $('#cc-clear', el); if (cl) cl.onclick = () => { v = 'clear'; m.close(); };
+        setTimeout(() => $('#cc-cli', el).focus(), 40);
+      }, onClose: () => res(v) });
+  });
+  if (choice === 'cli') { const c = await pickCustomer(); if (c) { PDV.sale.customer = { id: c.id, name: c.name, open: c.open, overdue: c.overdue, credit_limit: c.credit_limit }; if (c.cpf) PDV.sale.cpf = c.cpf; } }
+  if (choice === 'cpf') { const v = await promptBox('CPF/CNPJ na nota', 'Documento do cliente (só números)', { value: PDV.sale.cpf }); if (v !== null) PDV.sale.cpf = v.replace(/\D/g, ''); }
+  if (choice === 'clear') { PDV.sale.customer = null; PDV.sale.cpf = ''; }
+  PDV.save(); pdvDraw(); refocus();
 }
 
 async function pdvCancel() {
@@ -204,10 +215,13 @@ function pdvFinish() {
     title: 'Finalizar venda', cls: 'mid',
     body: `<div class="grid g2"><div><div class="muted">Total</div><div class="pay-total">${money(total)}</div></div>
         <div class="right"><div class="muted" id="fin-lbl">Falta pagar</div><div class="pay-total" id="fin-rest"></div></div></div>
-      <div class="pay-methods">${['dinheiro', 'debito', 'credito', 'pix'].map((m, i) => `<button class="btn" data-m="${m}"><b>F${i + 5}</b> ${methodLabel[m]}</button>`).join('')}</div>
+      <div class="pay-methods" style="grid-template-columns:repeat(5,1fr)">${['dinheiro', 'debito', 'credito', 'pix', 'crediario'].map((m, i) => `<button class="btn" data-m="${m}"><b>F${i + 5}</b> ${methodLabel[m]}</button>`).join('')}</div>
+      <div id="fin-cred" class="card hidden" style="margin:0"><div class="toolbar" style="margin:0"><div class="grow">Cliente: <b id="fin-cname">-</b> <span class="muted" id="fin-cinfo"></span></div><button class="btn small" id="fin-cpick">Trocar cliente</button></div>
+        <div class="grid g3" style="margin-top:8px"><label>Parcelas<select id="fin-n">${Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}">${i + 1}x</option>`).join('')}</select></label>
+        <label>1º vencimento<input type="date" id="fin-due"></label><div id="fin-prev" class="muted" style="align-self:end"></div></div></div>
       <form id="fin-f"><label><span id="fin-ml">Valor recebido</span><input id="fin-v" class="money-big" autofocus></label><button class="hidden"></button></form>
       <div id="fin-pays"></div>
-      <div class="muted">F5 a F8 escolhem a forma de pagamento. Enter confirma o valor. Com o total pago, Enter conclui a venda.</div>`,
+      <div class="muted">F5 a F9 escolhem a forma de pagamento. Enter confirma o valor. Com o total pago, Enter conclui a venda.</div>`,
     footer: `<button class="btn" data-close>Voltar (Esc)</button><button class="btn success big" id="fin-ok" disabled>Concluir venda</button>`,
     onOpen: (el, m) => {
       const inp = $('#fin-v', el); moneyInput(inp);
@@ -220,7 +234,24 @@ function pdvFinish() {
         $('#fin-ml', el).textContent = `Valor em ${methodLabel[method]}`;
         $('#fin-pays', el).innerHTML = pays.length ? `<table><tbody>${pays.map((p, i) => `<tr><td>${methodLabel[p.method]}</td><td class="num">${money(p.amount)}</td><td style="width:40px"><button class="btn small danger" data-rp="${i}">✕</button></td></tr>`).join('')}</tbody></table>` : '';
         $('#fin-ok', el).disabled = rest > 0;
+        const credTot = pays.filter(p => p.method === 'crediario').reduce((a, p) => a + p.amount, 0);
+        const cust = PDV.sale.customer;
+        $('#fin-cred', el).classList.toggle('hidden', !(method === 'crediario' || credTot));
+        $('#fin-cname', el).textContent = cust ? cust.name : 'nenhum';
+        $('#fin-cinfo', el).innerHTML = cust ? `em aberto ${money(cust.open)}${cust.overdue ? ` · <span class="error">vencido ${money(cust.overdue)}</span>` : ''}${cust.credit_limit ? ' · limite ' + money(cust.credit_limit) : ''}` : '';
+        const n = +$('#fin-n', el).value;
+        $('#fin-prev', el).textContent = credTot ? `${n}x de ${money(Math.floor(credTot / n))}` : '';
         if (rest > 0) { inp.value = money0(rest); inp.disabled = false; inp.focus(); inp.select(); } else { inp.value = ''; inp.disabled = true; $('#fin-ok', el).focus(); }
+      };
+      const chooseCustomer = async () => {
+        const c = await pickCustomer();
+        if (c) { PDV.sale.customer = { id: c.id, name: c.name, open: c.open, overdue: c.overdue, credit_limit: c.credit_limit }; PDV.save(); }
+        draw(); return !!c;
+      };
+      const selectMethod = async m => {
+        method = m;
+        if (m === 'crediario' && !PDV.sale.customer) await chooseCustomer();
+        draw();
       };
       const addPay = () => {
         const rest = total - paid();
@@ -228,6 +259,7 @@ function pdvFinish() {
         const v = moneyVal(inp);
         if (!v || v <= 0) return toast('Informe o valor', true);
         if (method !== 'dinheiro' && v > rest) return toast('Só pagamento em dinheiro pode ter troco', true);
+        if (method === 'crediario' && !PDV.sale.customer) { chooseCustomer(); return toast('Escolha o cliente do crediário', true); }
         pays.push({ method, amount: v }); draw();
       };
       const conclude = async () => {
@@ -236,8 +268,10 @@ function pdvFinish() {
         try {
           const sale = await withAuth(auth => POST('/api/sales', {
             items: PDV.sale.items.map(it => ({ variant_id: it.variant_id, qty: it.qty, unit_price: it.price })),
-            discount: PDV.sale.discount || 0, payments: pays, customer_cpf: PDV.sale.cpf, auth
-          }), 'O desconto ou a alteração de preço passa do limite do caixa.');
+            discount: PDV.sale.discount || 0, payments: pays, customer_cpf: PDV.sale.cpf, auth,
+            customer_id: PDV.sale.customer ? PDV.sale.customer.id : null,
+            installments: +$('#fin-n', el).value, first_due: $('#fin-due', el).value
+          }), 'Esta venda passa do limite do caixa (desconto, preço ou limite de crédito do cliente).');
           PDV.lastSaleId = sale.id;
           PDV.reset(); m.close(); pdvDraw();
           const change = sale.payments.reduce((s, p) => s + p.change, 0);
@@ -246,13 +280,17 @@ function pdvFinish() {
         } catch (e) { fail(e); $('#fin-ok', el).disabled = false; }
         PDV.busy = false;
       };
-      $$('[data-m]', el).forEach(b => b.onclick = () => { method = b.dataset.m; draw(); });
+      $$('[data-m]', el).forEach(b => b.onclick = () => selectMethod(b.dataset.m));
+      $('#fin-cpick', el).onclick = () => chooseCustomer();
+      $('#fin-n', el).onchange = draw; $('#fin-due', el).onchange = draw;
+      const d0 = new Date(); d0.setMonth(d0.getMonth() + 1); d0.setMinutes(d0.getMinutes() - d0.getTimezoneOffset());
+      $('#fin-due', el).value = d0.toISOString().slice(0, 10);
       $('#fin-f', el).onsubmit = e => { e.preventDefault(); addPay(); };
       $('#fin-ok', el).onclick = conclude;
       $('#fin-pays', el).onclick = e => { const b = e.target.closest('[data-rp]'); if (b) { pays.splice(+b.dataset.rp, 1); draw(); } };
       el.addEventListener('keydown', e => {
-        const k = { F5: 'dinheiro', F6: 'debito', F7: 'credito', F8: 'pix' }[e.key];
-        if (k) { e.preventDefault(); e.stopPropagation(); method = k; draw(); }
+        const k = { F5: 'dinheiro', F6: 'debito', F7: 'credito', F8: 'pix', F9: 'crediario' }[e.key];
+        if (k) { e.preventDefault(); e.stopPropagation(); selectMethod(k); }
       });
       $('#fin-ok', el).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); conclude(); } });
       draw();

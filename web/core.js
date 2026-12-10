@@ -171,6 +171,8 @@ function receiptHTML(sale) {
     ${sale.discount ? `<div style="display:flex;justify-content:space-between"><span>Desconto</span><span>-${money0(sale.discount)}</span></div>` : ''}
     <div style="display:flex;justify-content:space-between;font-weight:bold;font-size:${fs + 3}px"><span>TOTAL</span><span>R$ ${money0(sale.total)}</span></div>
     ${line}${pays}${change ? `<div style="display:flex;justify-content:space-between"><span>Troco</span><span>${money0(change)}</span></div>` : ''}
+    ${(sale.installments || []).length ? `${line}<div><b>CREDIÁRIO</b> - ${esc(sale.customer_name)}</div>${sale.installments.map(i => `<div style="display:flex;justify-content:space-between"><span>Parcela ${i.number}/${i.count} venc. ${dt(i.due_date)}</span><span>${money0(i.amount)}</span></div>`).join('')}
+      <div style="margin-top:6px;font-size:${fs - 1}px">Reconheço a dívida acima e me comprometo a pagá-la nos vencimentos.</div><br><br><div style="text-align:center">________________________<br>${esc(sale.customer_name)}</div>` : ''}
     ${line}<div style="text-align:center">${esc(c.cupom_rodape)}</div>
     <div style="text-align:center;font-size:${fs - 2}px;margin-top:4px">Não é documento fiscal</div></div>`;
 }
@@ -181,6 +183,7 @@ const ROUTES = {
   pdv: { label: 'Vender (PDV)', key: 'F1', min: 'caixa', render: () => renderPDV() },
   caixa: { label: 'Caixa', min: 'caixa', render: () => renderCaixa() },
   vendas: { label: 'Vendas', min: 'caixa', render: () => renderVendas() },
+  clientes: { label: 'Clientes / Crediário', min: 'caixa', render: p => renderClientes(p) },
   produtos: { label: 'Produtos', min: 'gerente', render: p => p ? renderProdutoForm(p) : renderProdutos() },
   estoque: { label: 'Estoque', min: 'gerente', render: p => renderEstoque(p) },
   relatorios: { label: 'Relatórios', min: 'gerente', render: () => renderRelatorios() },
@@ -301,4 +304,4 @@ function pickProduct(initial = '') {
   });
 }
 
-const methodLabel = { dinheiro: 'Dinheiro', debito: 'Débito', credito: 'Crédito', pix: 'PIX', outro: 'Outro' };
+const methodLabel = { dinheiro: 'Dinheiro', debito: 'Débito', credito: 'Crédito', pix: 'PIX', outro: 'Outro', crediario: 'Crediário' };

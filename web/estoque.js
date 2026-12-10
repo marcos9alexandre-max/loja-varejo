@@ -48,7 +48,7 @@ function estoqueEntrada() {
   const draw = () => {
     $('#en-items').innerHTML = items.map((it, i) => `<tr><td>${esc(it.description)}<div class="muted">${esc(it.barcode)} · estoque atual ${qtyFmt(it.stock)}</div></td>
       <td><input data-q="${i}" value="${qtyFmt(it.qty)}"></td><td><input data-c="${i}" value="${money0(it.cost)}"></td>
-      <td><input type="checkbox" data-u="${i}" ${it.update ? 'checked' : ''}></td><td class="num">${money(Math.round(it.qty * it.cost))}</td>
+      <td><input type="checkbox" data-u="${i}" ${it.update ? 'checked' : ''}></td><td class="num" data-st="${i}">${money(Math.round(it.qty * it.cost))}</td>
       <td><button class="btn small danger" data-r="${i}">✕</button></td></tr>`).join('') || '<tr><td colspan="6" class="muted center">Nenhum item</td></tr>';
     $$('#en-items [data-c]').forEach(moneyInput);
     $('#en-total').textContent = money(items.reduce((s, it) => s + Math.round(it.qty * it.cost), 0));
@@ -75,9 +75,17 @@ function estoqueEntrada() {
     if (t.dataset.q) items[+t.dataset.q].qty = parseQty(t.value) || 0;
     if (t.dataset.c) items[+t.dataset.c].cost = moneyVal(t) || 0;
     if (t.dataset.u) items[+t.dataset.u].update = t.checked;
-    draw();
+    // atualiza só os totais (redesenhar a tabela durante o evento quebrava o Enter)
+    items.forEach((it, i) => { const c = $(`#en-items [data-st="${i}"]`); if (c) c.textContent = money(Math.round(it.qty * it.cost)); });
+    $('#en-total').textContent = money(items.reduce((s, it) => s + Math.round(it.qty * it.cost), 0));
   });
-  $('#en-items').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); e.target.dispatchEvent(new Event('change', { bubbles: true })); $('#en-in').focus(); } });
+  $('#en-items').addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || !e.target.matches('input')) return;
+    e.preventDefault();
+    // Enter na quantidade vai para o custo; Enter no custo volta para o campo de código
+    if (e.target.dataset.q !== undefined) { const c = $(`#en-items [data-c="${e.target.dataset.q}"]`); if (c) { c.focus(); c.select(); return; } }
+    $('#en-in').focus();
+  });
   $('#en-items').onclick = e => { const r = e.target.dataset.r; if (r !== undefined) { items.splice(+r, 1); draw(); } };
   $('#en-ok').onclick = async () => {
     if (!items.length) return toast('Adicione itens', true);

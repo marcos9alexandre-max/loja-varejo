@@ -118,3 +118,4 @@ td.num, th.num { text-align: right; white-space: nowrap; }
 .var-table td { padding: 4px 6px; }
 
 @media (max-width: 1000px) { .pdv { grid-template-columns: 1fr; height: auto; } .g4 { grid-template-columns: repeat(2, 1fr); } }
+a.btn { text-decoration: none; color: inherit; } a.btn.primary { color: #fff; }

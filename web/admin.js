@@ -85,6 +85,10 @@ async function renderConfig() {
       <div>O sistema faz uma cópia automática todo dia e guarda os últimos 30 dias em:<br><code>${esc(bk.dir)}</code></div>
       <div class="muted" style="margin:6px 0">Recomendado: baixe uma cópia toda semana para um pen drive ou para a nuvem (Google Drive, OneDrive).</div>
       <div class="toolbar"><a class="btn primary" href="/api/backup">Baixar cópia agora</a></div>
+      <div class="card" style="margin:8px 0"><b>Cópia no pen drive</b><div class="muted">Coloque o pen drive no computador, escolha abaixo e clique em salvar. A cópia vai para a pasta LojaVarejo-backups do pen drive.</div>
+        <div class="toolbar" style="margin-top:8px"><select id="bk-drv" style="width:auto;min-width:260px"></select><button class="btn" id="bk-ref">Atualizar lista</button><button class="btn primary" id="bk-go">Salvar no pen drive</button></div>
+        <div class="toolbar"><label class="grow">Cópia automática diária também nesta pasta (pen drive que fica no computador, OneDrive, outro disco). Deixe vazio para não usar.
+          <input id="bk-extra" value="${esc(c.backup_pasta)}" placeholder="Ex.: E:\\ ou C:\\Users\\Loja\\OneDrive"></label><button class="btn" id="bk-extra-ok">Salvar pasta</button></div></div>
       <div class="tbl-wrap" style="max-height:200px"><table>${bk.files.slice(0, 10).map(f => `<tr><td>${esc(f.name)}</td><td>${dt(f.modified)}</td><td class="num">${(f.size / 1024 / 1024).toFixed(1)} MB</td></tr>`).join('')}</table></div></fieldset>
     <fieldset><legend>Sistema</legend><div>Versão ${esc(info.version)} · Dados em <code>${esc(info.data_dir)}</code></div>
       <div class="toolbar" style="margin-top:10px"><button class="btn danger" id="cf-off">Encerrar o sistema</button></div></fieldset>`;
@@ -93,6 +97,18 @@ async function renderConfig() {
     const body = {}; $$('#cf [name]').forEach(i => body[i.name] = i.value);
     try { await PUT('/api/config', body); S.config = await GET('/api/config'); $('#brand').textContent = S.config.loja_nome; toast('Configurações salvas'); renderConfig(); } catch (er) { fail(er); }
   };
+  const loadDrives = async () => {
+    const ds = await GET('/api/drives').catch(() => []);
+    $('#bk-drv').innerHTML = ds.length ? ds.map(d => `<option value="${esc(d.path)}">${esc(d.label)} (${esc(d.kind)})</option>`).join('') : '<option value="">Nenhum pen drive encontrado</option>';
+  };
+  $('#bk-ref').onclick = loadDrives;
+  $('#bk-go').onclick = async () => {
+    const dir = $('#bk-drv').value;
+    if (!dir) return toast('Coloque o pen drive e clique em Atualizar lista', true);
+    try { const r = await POST('/api/backup/to', { dir }); toast('Cópia salva em ' + r.path); } catch (e) { fail(e); }
+  };
+  $('#bk-extra-ok').onclick = async () => { try { await PUT('/api/config', { backup_pasta: $('#bk-extra').value }); toast('Pasta salva'); } catch (e) { fail(e); } };
+  loadDrives();
   $('#cf-off').onclick = async () => {
     if (!await confirmBox('Encerrar o sistema? Para abrir de novo, use o atalho "Loja Varejo" na área de trabalho.', 'Encerrar', true)) return;
     await POST('/api/shutdown').catch(() => { });

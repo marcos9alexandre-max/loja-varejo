@@ -19,7 +19,19 @@ ONDE FICAM OS DADOS
 
 BACKUP
 - Em Configurações > "Baixar cópia agora" gera um arquivo .db.
-- Guarde uma cópia por semana num pen drive ou na nuvem.
+- Pen drive: coloque o pen drive, vá em Configurações > "Cópia no pen drive",
+  escolha a unidade e clique em "Salvar no pen drive". A cópia fica na pasta
+  LojaVarejo-backups do pen drive.
+- Também dá para informar uma pasta (pen drive fixo, OneDrive, outro disco) para
+  receber a cópia automática diária.
+
+CREDIÁRIO
+- Cadastre o cliente em "Clientes / Crediário" (ou na hora da venda).
+- O gerente define o limite de crédito de cada cliente (0 = sem limite).
+- No PDV, ao finalizar, aperte F9 (Crediário), escolha o cliente, o número de
+  parcelas e o 1º vencimento. O cupom sai com as parcelas e linha para assinatura.
+- Para receber: abra o cliente, clique em "Receber pagamento". Sai um recibo.
+  O valor entra no caixa do dia pela forma de pagamento recebida.
 
 RESTAURAR UM BACKUP
 1. Configurações > "Encerrar o sistema".
@@ -40,4 +52,4 @@ ATALHOS DO PDV
 F1 PDV  | F2 buscar produto | F3 quantidade | F4 finalizar | F6 desconto
 F7 CPF  | F8 cancelar venda  | F9 reimprimir | F10 sangria/suprimento
 Del remove item | 3*codigo vende 3 unidades
-No pagamento: F5 dinheiro, F6 débito, F7 crédito, F8 PIX
+No pagamento: F5 dinheiro, F6 débito, F7 crédito, F8 PIX, F9 crediário

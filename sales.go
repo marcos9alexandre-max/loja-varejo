@@ -17,7 +17,7 @@ import (
 
 var errHandled = apiErr{0, "handled"}
 
-var payMethods = map[string]string{"dinheiro": "Dinheiro", "debito": "Cartão de débito", "credito": "Cartão de crédito", "pix": "PIX", "outro": "Outro"}
+var payMethods = map[string]string{"dinheiro": "Dinheiro", "debito": "Cartão de débito", "credito": "Cartão de crédito", "pix": "PIX", "outro": "Outro", "crediario": "Crediário"}
 
 // ---------- Caixa ----------
 
@@ -30,6 +30,9 @@ type CashSummary struct {
 	Sangrias     int64            `json:"sangrias"`
 	Suprimentos  int64            `json:"suprimentos"`
 	ExpectedCash int64            `json:"expected_cash"`
+	Crediario    int64            `json:"crediario"`
+	Receipts     map[string]int64 `json:"receipts"`
+	ReceiptsTot  int64            `json:"receipts_total"`
 	Moves        []map[string]any `json:"moves"`
 }
 
@@ -42,7 +45,7 @@ func (a *App) openSessionID(q interface {
 }
 
 func (a *App) cashSummary(id int64) (*CashSummary, error) {
-	s := &CashSummary{ByMethod: map[string]int64{}, Moves: []map[string]any{}}
+	s := &CashSummary{ByMethod: map[string]int64{}, Receipts: map[string]int64{}, Moves: []map[string]any{}}
 	var (
 		uid, opening             int64
 		openedAt, status, notes  string
@@ -92,6 +95,23 @@ func (a *App) cashSummary(id int64) (*CashSummary, error) {
 			s.Suprimentos += amt
 		}
 		s.Moves = append(s.Moves, map[string]any{"type": t, "amount": amt, "note": note, "created_at": at, "user": un})
+	}
+	rows.Close()
+	// crediário não entra no caixa: vira parcelas a receber
+	s.Crediario = s.ByMethod["crediario"]
+	delete(s.ByMethod, "crediario")
+	// recebimentos de parcelas entram no caixa pela forma em que foram pagos
+	rows, err = a.db.Query("SELECT method, SUM(amount) FROM installment_payments WHERE session_id=? GROUP BY method", id)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var m string
+		var v int64
+		rows.Scan(&m, &v)
+		s.Receipts[m] = v
+		s.ReceiptsTot += v
+		s.ByMethod[m] += v
 	}
 	rows.Close()
 	s.ExpectedCash = opening + s.ByMethod["dinheiro"] + s.Suprimentos - s.Sangrias
@@ -250,6 +270,9 @@ type SaleIn struct {
 	} `json:"payments"`
 	CustomerCPF  string          `json:"customer_cpf"`
 	CustomerName string          `json:"customer_name"`
+	CustomerID   *int64          `json:"customer_id"`
+	Installments int             `json:"installments"`
+	FirstDue     string          `json:"first_due"`
 	Auth         *SupervisorAuth `json:"auth"`
 }
 
@@ -396,6 +419,54 @@ func (a *App) createSale(w http.ResponseWriter, r *http.Request) (any, error) {
 	if change > cash {
 		return nil, bad("Troco só pode ser dado em pagamento em dinheiro.")
 	}
+	var credit int64
+	for _, p := range in.Payments {
+		if p.Method == "crediario" {
+			credit += p.Amount
+		}
+	}
+	var firstDue time.Time
+	if credit > 0 {
+		if in.CustomerID == nil || *in.CustomerID == 0 {
+			return nil, bad("Escolha o cliente para vender no crediário.")
+		}
+		var limit, open int64
+		var active bool
+		var cname, ccpf string
+		err := a.db.QueryRow(`SELECT name, cpf, active, credit_limit, COALESCE((SELECT SUM(amount-paid) FROM installments WHERE customer_id=customers.id AND status='aberta'),0)
+			FROM customers WHERE id=?`, *in.CustomerID).Scan(&cname, &ccpf, &active, &limit, &open)
+		if err != nil || !active {
+			return nil, bad("Cliente não encontrado ou inativo.")
+		}
+		if in.Installments <= 0 {
+			in.Installments = 1
+		}
+		if in.Installments > 24 {
+			return nil, bad("Máximo de 24 parcelas.")
+		}
+		firstDue = time.Now().AddDate(0, 1, 0)
+		if in.FirstDue != "" {
+			d, err := time.Parse("2006-01-02", in.FirstDue)
+			if err != nil || d.Format("2006-01-02") < todayISO() {
+				return nil, bad("Data do primeiro vencimento inválida.")
+			}
+			firstDue = d
+		}
+		if limit > 0 && open+credit > limit && needAuth == "" {
+			if _, err := a.requireSupervisor(u, in.Auth); err != nil {
+				if ae, ok := err.(apiErr); ok && ae.msg == "AUTORIZACAO" {
+					return nil, apiErr{403, "AUTORIZACAO"}
+				}
+				return nil, err
+			}
+		}
+		if in.CustomerName == "" {
+			in.CustomerName = cname
+		}
+		if in.CustomerCPF == "" {
+			in.CustomerCPF = ccpf
+		}
+	}
 
 	fiscal := "nao_emitida"
 	if a.cfg("fiscal_ativo") == "1" {
@@ -406,8 +477,12 @@ func (a *App) createSale(w http.ResponseWriter, r *http.Request) (any, error) {
 		return nil, err
 	}
 	defer tx.Rollback()
-	res, err := tx.Exec(`INSERT INTO sales(session_id,user_id,created_at,subtotal,discount,total,customer_cpf,customer_name,fiscal_status) VALUES(?,?,?,?,?,?,?,?,?)`,
-		sessionID, u.ID, now(), subtotal, in.Discount, total, in.CustomerCPF, strings.TrimSpace(in.CustomerName), fiscal)
+	var custID any
+	if in.CustomerID != nil && *in.CustomerID != 0 {
+		custID = *in.CustomerID
+	}
+	res, err := tx.Exec(`INSERT INTO sales(session_id,user_id,created_at,subtotal,discount,total,customer_cpf,customer_name,fiscal_status,customer_id) VALUES(?,?,?,?,?,?,?,?,?,?)`,
+		sessionID, u.ID, now(), subtotal, in.Discount, total, in.CustomerCPF, strings.TrimSpace(in.CustomerName), fiscal, custID)
 	if err != nil {
 		return nil, err
 	}
@@ -431,6 +506,21 @@ func (a *App) createSale(w http.ResponseWriter, r *http.Request) (any, error) {
 		}
 		if _, err := tx.Exec("INSERT INTO sale_payments(sale_id,method,amount,change_amount) VALUES(?,?,?,?)", saleID, p.Method, p.Amount, ch); err != nil {
 			return nil, err
+		}
+	}
+	if credit > 0 {
+		n := int64(in.Installments)
+		each := credit / n
+		for k := int64(0); k < n; k++ {
+			amt := each
+			if k == 0 {
+				amt += credit - each*n // centavos que sobram vão na 1ª parcela
+			}
+			due := firstDue.AddDate(0, int(k), 0).Format("2006-01-02")
+			if _, err := tx.Exec("INSERT INTO installments(sale_id,customer_id,number,count,due_date,amount) VALUES(?,?,?,?,?,?)",
+				saleID, *in.CustomerID, k+1, n, due, amt); err != nil {
+				return nil, err
+			}
 		}
 	}
 	if err := tx.Commit(); err != nil {
@@ -483,7 +573,23 @@ func (a *App) getSale(id int64) (map[string]any, error) {
 		pays = append(pays, map[string]any{"method": m, "label": payMethods[m], "amount": amt, "change": ch})
 	}
 	rows.Close()
-	return map[string]any{"id": id, "session_id": sessionID.Int64, "created_at": createdAt, "subtotal": subtotal, "discount": discount, "total": total,
+	insts := []map[string]any{}
+	rows, err = a.db.Query("SELECT number,count,due_date,amount,paid,status FROM installments WHERE sale_id=? ORDER BY number", id)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var n, c int
+		var due, st string
+		var amt, pd int64
+		rows.Scan(&n, &c, &due, &amt, &pd, &st)
+		insts = append(insts, map[string]any{"number": n, "count": c, "due_date": due, "amount": amt, "paid": pd, "status": st})
+	}
+	rows.Close()
+	var customerID sql.NullInt64
+	var customerPhone, customerAddr string
+	a.db.QueryRow("SELECT s.customer_id, COALESCE(c.phone,''), COALESCE(c.address,'') FROM sales s LEFT JOIN customers c ON c.id=s.customer_id WHERE s.id=?", id).Scan(&customerID, &customerPhone, &customerAddr)
+	return map[string]any{"id": id, "session_id": sessionID.Int64, "installments": insts, "customer_id": customerID.Int64, "customer_phone": customerPhone, "customer_address": customerAddr, "created_at": createdAt, "subtotal": subtotal, "discount": discount, "total": total,
 		"customer_cpf": cpf, "customer_name": cname, "status": status, "user": user, "canceled_at": canceledAt.String, "canceled_by": canceledBy.String,
 		"cancel_reason": reason, "fiscal_status": fiscalStatus, "fiscal_number": fnum.Int64, "fiscal_key": fkey, "fiscal_msg": fmsg,
 		"items": items, "payments": pays}, nil
@@ -573,6 +679,14 @@ func (a *App) cancelSale(w http.ResponseWriter, r *http.Request) (any, error) {
 	}
 	if fiscal == "autorizada" {
 		return nil, bad("Esta venda tem NFC-e autorizada: o cancelamento precisa ser feito pelo módulo fiscal.")
+	}
+	var paidInst int64
+	tx.QueryRow("SELECT COALESCE(SUM(paid),0) FROM installments WHERE sale_id=?", id).Scan(&paidInst)
+	if paidInst > 0 {
+		return nil, bad("Esta venda no crediário já tem parcelas pagas. Não é possível cancelar.")
+	}
+	if _, err := tx.Exec("UPDATE installments SET status='cancelada' WHERE sale_id=?", id); err != nil {
+		return nil, err
 	}
 	rows, err := tx.Query("SELECT variant_id, qty, unit_cost FROM sale_items WHERE sale_id=?", id)
 	if err != nil {
@@ -756,3 +870,39 @@ func (a *App) listBackups(w http.ResponseWriter, r *http.Request) (any, error) {
 }
 
 var _ = errors.New
+
+func (a *App) listDrives(w http.ResponseWriter, r *http.Request) (any, error) {
+	return removableDrives(), nil
+}
+
+// backupTo grava uma cópia do banco numa pasta escolhida (pen drive, por exemplo).
+func (a *App) backupTo(w http.ResponseWriter, r *http.Request) (any, error) {
+	var in struct {
+		Dir string `json:"dir"`
+	}
+	if err := decode(r, &in); err != nil {
+		return nil, err
+	}
+	dir := strings.TrimSpace(in.Dir)
+	if dir == "" {
+		return nil, bad("Escolha o pen drive ou a pasta.")
+	}
+	if st, err := os.Stat(dir); err != nil || !st.IsDir() {
+		return nil, bad("Pasta ou pen drive não encontrado: " + dir)
+	}
+	name := "loja-" + time.Now().Format("2006-01-02-150405") + ".db"
+	tmp, err := a.backupNow("tmp-" + name)
+	if err != nil {
+		return nil, err
+	}
+	defer os.Remove(tmp)
+	dstDir := filepath.Join(dir, "LojaVarejo-backups")
+	if err := os.MkdirAll(dstDir, 0o755); err != nil {
+		return nil, bad("Não consegui gravar no pen drive: " + err.Error())
+	}
+	dst := filepath.Join(dstDir, name)
+	if err := copyFile(tmp, dst); err != nil {
+		return nil, bad("Não consegui gravar no pen drive: " + err.Error())
+	}
+	return map[string]string{"path": dst}, nil
+}

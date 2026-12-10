@@ -47,7 +47,8 @@ async function renderCaixa() {
       <div class="stat"><div class="l">Fundo de troco</div><div class="v">${money(ses.opening_amount)}</div></div>
       <div class="stat"><div class="l">Dinheiro na gaveta (esperado)</div><div class="v">${money(s.expected_cash)}</div></div></div>
     <div class="grid g2"><div class="card"><h2 style="margin-top:0">Por forma de pagamento</h2>${cashReportHTML(s)}
-      <div class="muted" style="margin-top:8px">Suprimentos: ${money(s.suprimentos)} · Sangrias: ${money(s.sangrias)} · Vendas canceladas: ${s.canceled}</div></div>
+      <div class="muted" style="margin-top:8px">Suprimentos: ${money(s.suprimentos)} · Sangrias: ${money(s.sangrias)} · Vendas canceladas: ${s.canceled}</div>
+      <div class="muted">Vendido no crediário (não entra no caixa): ${money(s.crediario)} · Recebido de crediário: ${money(s.receipts_total)} (já somado acima)</div></div>
       <div class="card"><h2 style="margin-top:0">Sangrias e suprimentos</h2><table>${s.moves.map(m => `<tr><td>${dt(m.created_at)}</td><td>${m.type}</td><td class="num">${money(m.amount)}</td><td>${esc(m.note)}</td></tr>`).join('') || '<tr><td class="muted">Nenhum</td></tr>'}</table></div></div>
     <div class="toolbar"><button class="btn" id="cx-move">Sangria / Suprimento</button><button class="btn" id="cx-print">Imprimir parcial (leitura X)</button><button class="btn danger big" id="cx-close">Fechar caixa</button></div>`;
   }
@@ -83,6 +84,7 @@ function printCashReport(s, title) {
   printHTML(`<div style="font-family:'Courier New',monospace;font-size:12px;width:70mm"><div style="text-align:center"><b>${esc(S.config.loja_nome)}</b><br>${title}<br>Caixa nº ${ses.id}</div><hr>
     ${row('Operador', esc(ses.user))}${row('Abertura', dt(ses.opened_at))}${ses.closed_at ? row('Fechamento', dt(ses.closed_at)) : row('Emitido', dt(new Date().toISOString().replace('T', ' ')))}<hr>
     ${row('Vendas', s.sales_count)}${row('Total vendido', money(s.sales_total))}${row('Canceladas', s.canceled)}<hr>
+    ${row('Vendido crediário', money(s.crediario || 0))}${row('Recebido crediário', money(s.receipts_total || 0))}<hr>
     ${row('Fundo de troco', money(ses.opening_amount))}${row('Suprimentos', money(s.suprimentos))}${row('Sangrias', money(s.sangrias))}<hr>
     ${methods.filter(m => exp[m] || cnt[m]).map(m => row(methodLabel[m], money(exp[m] || 0)) + (ses.status === 'fechado' ? row('&nbsp; contado', money(cnt[m] || 0)) + row('&nbsp; diferença', money((cnt[m] || 0) - (exp[m] || 0))) : '')).join('')}
     <br><br>________________________<br>Assinatura</div>`, parseInt(S.config.cupom_largura_mm || '80', 10));

@@ -3,6 +3,7 @@ package main
 import (
 	"database/sql"
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"path/filepath"
@@ -69,6 +70,24 @@ CREATE TABLE sale_payments (
   amount INTEGER NOT NULL, change_amount INTEGER NOT NULL DEFAULT 0);
 CREATE INDEX idx_pay_sale ON sale_payments(sale_id);
 `,
+	// v2 - crediário
+	`
+CREATE TABLE customers (
+  id INTEGER PRIMARY KEY, name TEXT NOT NULL, cpf TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '',
+  address TEXT NOT NULL DEFAULT '', credit_limit INTEGER NOT NULL DEFAULT 0, notes TEXT NOT NULL DEFAULT '',
+  active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL);
+CREATE TABLE installments (
+  id INTEGER PRIMARY KEY, sale_id INTEGER NOT NULL REFERENCES sales(id), customer_id INTEGER NOT NULL REFERENCES customers(id),
+  number INTEGER NOT NULL, count INTEGER NOT NULL, due_date TEXT NOT NULL, amount INTEGER NOT NULL,
+  paid INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'aberta', paid_at TEXT);
+CREATE INDEX idx_inst_customer ON installments(customer_id, status);
+CREATE INDEX idx_inst_sale ON installments(sale_id);
+CREATE TABLE installment_payments (
+  id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL, installment_id INTEGER NOT NULL REFERENCES installments(id),
+  amount INTEGER NOT NULL, method TEXT NOT NULL, session_id INTEGER, user_id INTEGER, receipt_no INTEGER NOT NULL, created_at TEXT NOT NULL);
+CREATE INDEX idx_instpay_session ON installment_payments(session_id);
+ALTER TABLE sales ADD COLUMN customer_id INTEGER REFERENCES customers(id);
+`,
 }
 
 var defaultConfig = map[string]string{
@@ -98,6 +117,7 @@ var defaultConfig = map[string]string{
 	"fiscal_certificado":     "",
 	"fiscal_cert_senha":      "",
 	"prefixo_codigo_interno": "200",
+	"backup_pasta":           "",
 }
 
 func openDB(path string) (*sql.DB, error) {
@@ -192,6 +212,7 @@ func (a *App) backupLoop() {
 			}
 			a.pruneBackups(30)
 		}
+		a.copyToExtraFolder(name)
 		time.Sleep(time.Hour)
 	}
 }
@@ -209,4 +230,50 @@ func (a *App) pruneBackups(keep int) {
 		os.Remove(filepath.Join(a.dataDir, "backups", names[0]))
 		names = names[1:]
 	}
+}
+
+// copyToExtraFolder copia o backup diário para a pasta extra configurada
+// (pen drive, OneDrive, outro disco), se ela estiver disponível no momento.
+func (a *App) copyToExtraFolder(name string) {
+	dir := strings.TrimSpace(a.cfg("backup_pasta"))
+	if dir == "" {
+		return
+	}
+	if st, err := os.Stat(dir); err != nil || !st.IsDir() {
+		return
+	}
+	dstDir := filepath.Join(dir, "LojaVarejo-backups")
+	dst := filepath.Join(dstDir, name)
+	if _, err := os.Stat(dst); err == nil {
+		return
+	}
+	if err := os.MkdirAll(dstDir, 0o755); err != nil {
+		return
+	}
+	if err := copyFile(filepath.Join(a.dataDir, "backups", name), dst); err != nil {
+		log.Println("backup extra:", err)
+	}
+}
+
+func copyFile(src, dst string) error {
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	tmp := dst + ".tmp"
+	out, err := os.Create(tmp)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(out, in); err != nil {
+		out.Close()
+		os.Remove(tmp)
+		return err
+	}
+	if err := out.Close(); err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	return os.Rename(tmp, dst)
 }

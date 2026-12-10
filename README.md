@@ -10,6 +10,8 @@ aberta como janela de aplicativo pelo Edge (`--app`). Sem servidor de banco, sem
 - `api.go` – login/sessões, permissões (caixa < gerente < admin), usuários, configurações, categorias.
 - `products.go` – produtos, variações, código interno EAN-13 (prefixo 200), estoque, importação CSV.
 - `sales.go` – caixa (abertura, sangria, suprimento, fechamento), vendas, cancelamento, relatórios.
+- `customers.go` – clientes, crediário (parcelas, recebimentos, contas a receber).
+- `drives_*.go` – lista pen drives para o backup.
 - `fiscal.go` – interface `EmissorNFCe` (Fase 2: plugar ACBrLib ou API de emissão).
 - `web/` – front-end (JS puro, sem build). Embutido no .exe via `go:embed`.
 - `build/` – ícone, script NSIS do instalador e LEIA-ME.

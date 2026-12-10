@@ -210,6 +210,12 @@ func (a *App) routes(m *http.ServeMux) {
 	m.HandleFunc("GET /api/cash/sessions/{id}", a.wrap("caixa", a.cashSessionReport))
 
 	m.HandleFunc("POST /api/sales", a.wrap("caixa", a.createSale))
+	m.HandleFunc("GET /api/customers", a.wrap("caixa", a.listCustomers))
+	m.HandleFunc("GET /api/customers/{id}", a.wrap("caixa", a.getCustomerH))
+	m.HandleFunc("POST /api/customers", a.wrap("caixa", a.saveCustomer))
+	m.HandleFunc("PUT /api/customers/{id}", a.wrap("caixa", a.saveCustomer))
+	m.HandleFunc("POST /api/customers/{id}/receive", a.wrap("caixa", a.receive))
+	m.HandleFunc("GET /api/receivables", a.wrap("gerente", a.listReceivables))
 	m.HandleFunc("GET /api/sales", a.wrap("caixa", a.listSales))
 	m.HandleFunc("GET /api/sales/{id}", a.wrap("caixa", a.getSaleH))
 	m.HandleFunc("POST /api/sales/{id}/cancel", a.wrap("caixa", a.cancelSale))
@@ -221,6 +227,8 @@ func (a *App) routes(m *http.ServeMux) {
 
 	m.HandleFunc("GET /api/backup", a.wrap("admin", a.downloadBackup))
 	m.HandleFunc("GET /api/backups", a.wrap("admin", a.listBackups))
+	m.HandleFunc("GET /api/drives", a.wrap("admin", a.listDrives))
+	m.HandleFunc("POST /api/backup/to", a.wrap("admin", a.backupTo))
 	m.HandleFunc("POST /api/shutdown", a.wrap("admin", func(w http.ResponseWriter, r *http.Request) (any, error) {
 		a.shutdown()
 		return nil, nil
